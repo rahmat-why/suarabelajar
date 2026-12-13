@@ -1,0 +1,115 @@
+@model suara_belajar.Models.TrialForm
+@{
+    ViewData["Title"] = Model.IsEdit ? "Edit Trial" : "Add Trial";
+    Layout = "_LayoutAdmin";
+    var action = Model.IsEdit ? "/admin/trial/edit" : "/admin/trial/create";
+    const string field = "w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white";
+    const string label = "block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1";
+    const string fileField = "w-full text-sm text-gray-700 dark:text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white hover:file:bg-blue-700";
+    const string dropField = "rounded-lg border border-dashed border-gray-300 dark:border-gray-600 px-3 py-2";
+}
+<div class="p-6 max-w-lg mx-auto">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-xl font-bold text-gray-800 dark:text-gray-100">@ViewData["Title"]</h2>
+            <a href="/admin/trial/index" aria-label="Close" class="text-gray-500 hover:text-gray-700 dark:hover:text-gray-400 transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </a>
+        </div>
+        <form method="post" action="@action" enctype="multipart/form-data" class="space-y-4" id="trialForm">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="All" class="text-red-500"></div>
+        @if (Model.IsEdit)
+        {
+            <input asp-for="AudiobookId" type="hidden" />
+            <div>
+                <label asp-for="Title" class="@label">Title</label>
+                <input asp-for="Title" class="@field" maxlength="200" required />
+            </div>
+            <div>
+                <label asp-for="Description" class="@label">Description</label>
+                <textarea asp-for="Description" rows="4" class="@field"></textarea>
+            </div>
+        }
+        else
+        {
+            <div>
+                <label asp-for="AudiobookId" class="@label">Audiobook</label>
+                <select asp-for="AudiobookId" asp-items="Model.Audiobooks" class="@field" required>
+                    <option value="">-- Select Audiobook --</option>
+                </select>
+            </div>
+        }
+        <div>
+            <label asp-for="PackageId" class="@label">Package</label>
+            <select asp-for="PackageId" asp-items="Model.Packages" class="@field" required>
+                <option value="">-- Select Package --</option>
+            </select>
+        </div>
+        <p class="text-sm text-gray-500 dark:text-gray-400">Choose a file or drag it onto its upload box.</p>
+        <div>
+            <label asp-for="CoverFile" class="@label">Cover Image (JPG or PNG, optional)</label>
+            <div class="@dropField" data-drop-file data-extension="jpe?g|png" data-max-mb="10">
+                <input asp-for="CoverFile" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" class="@fileField" />
+                <p data-file-error role="status" class="mt-1 text-sm text-red-500" hidden></p>
+            </div>
+        </div>
+        <div>
+            <label asp-for="AudioFile" class="@label">Audio File (MP3)</label>
+            <div class="@dropField" data-drop-file data-extension="mp3" data-max-mb="100">
+                <input asp-for="AudioFile" type="file" accept="audio/mpeg,.mp3" class="@fileField" />
+                <p data-file-error role="status" class="mt-1 text-sm text-red-500" hidden></p>
+            </div>
+        </div>
+        <div class="flex gap-3">
+            <a href="/admin/trial/index" class="w-full text-center py-2 rounded-lg bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-800 dark:text-white font-medium transition">Cancel</a>
+            <button type="submit" class="w-full py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition disabled:opacity-60">Save</button>
+        </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    const trialForm = document.getElementById("trialForm");
+    for (const box of trialForm.querySelectorAll("[data-drop-file]")) {
+        const input = box.querySelector("input");
+        const error = box.querySelector("[data-file-error]");
+        const extension = new RegExp("\\.(" + box.dataset.extension + ")$", "i");
+        const maxMb = Number(box.dataset.maxMb);
+
+        function validate(files) {
+            const file = files[0];
+            let message = "";
+            if (files.length !== 1) message = "Select one file.";
+            else if (!extension.test(file.name)) message = "Unsupported file format.";
+            else if (file.size === 0 || file.size > maxMb * 1024 * 1024) message = `Choose a file up to ${maxMb} MB.`;
+            error.textContent = message;
+            error.hidden = !message;
+            return !message;
+        }
+
+        input.addEventListener("change", () => {
+            if (input.files.length && !validate(input.files)) input.value = "";
+        });
+        box.addEventListener("dragover", event => {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "copy";
+            box.classList.add("ring-2", "ring-blue-500");
+        });
+        box.addEventListener("dragleave", event => {
+            if (!box.contains(event.relatedTarget)) box.classList.remove("ring-2", "ring-blue-500");
+        });
+        box.addEventListener("drop", event => {
+            event.preventDefault();
+            box.classList.remove("ring-2", "ring-blue-500");
+            if (validate(event.dataTransfer.files)) input.files = event.dataTransfer.files;
+        });
+    }
+    trialForm.addEventListener("submit", () => {
+        const button = trialForm.querySelector("button[type=submit]");
+        button.disabled = true;
+        button.textContent = "Saving...";
+    });
+</script>

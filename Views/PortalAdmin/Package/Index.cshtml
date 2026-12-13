@@ -45,6 +45,7 @@
         </div>
 
         <!-- Table -->
+        <div id="packageTrialToken" hidden>@Html.AntiForgeryToken()</div>
         <table id="packageTable" class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
             <thead class="bg-gray-50 dark:bg-gray-700">
                 <tr>
@@ -52,6 +53,7 @@
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-200 uppercase tracking-wider">Package ID</th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-200 uppercase tracking-wider">Name</th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-200 uppercase tracking-wider">Series</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-200 uppercase tracking-wider">Enable Trial</th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-200 uppercase tracking-wider">Created</th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-200 uppercase tracking-wider">Status</th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-200 uppercase tracking-wider">Styling Version</th>
@@ -100,7 +102,7 @@
                     tbody.empty();
 
                     if (!res.data || res.data.length === 0) {
-                        tbody.append(`<tr><td colspan="7" class="px-6 py-4 text-center text-gray-500 dark:text-gray-300">No records found.</td></tr>`);
+                        tbody.append(`<tr><td colspan="9" class="px-6 py-4 text-center text-gray-500 dark:text-gray-300">No records found.</td></tr>`);
                         totalPages = 1;
                     } else {
                         res.data.forEach(row => {
@@ -136,18 +138,36 @@
                                         </button>
                                    </div>`;
 
-                            tbody.append(`
+                            const $row = $(`
                                 <tr class="hover:bg-gray-50 dark:hover:bg-gray-700 transition">
                                     <td class="px-6 py-4">${logoImg}</td>
                                     <td class="px-6 py-4 text-gray-800 dark:text-gray-100 font-mono text-sm">${row.package_id}</td>
                                     <td class="px-6 py-4 text-gray-800 dark:text-gray-100 font-medium">${row.name || '-'}</td>
                                     <td class="px-6 py-4">${seriesBadge}</td>
+                                    <td class="px-6 py-4 trial-toggle"></td>
                                     <td class="px-6 py-4 text-gray-800 dark:text-gray-100 text-sm">${formatDate(row.created_date)}</td>
                                     <td class="px-6 py-4">${statusBadge}</td>
                                     <td class="px-6 py-4 text-gray-800 dark:text-gray-100 text-sm">${row.explorer_styling_version || '-'}</td>
                                     <td class="px-6 py-4">${actionButtons}</td>
                                 </tr>
                             `);
+                            const $toggle = $("<input type='checkbox' role='switch'>")
+                                .attr("aria-label", "Enable Trial for " + row.name)
+                                .prop("checked", row.is_trial_enabled)
+                                .prop("disabled", isDeleted)
+                                .on("change", function () {
+                                    const enabled = this.checked;
+                                    this.disabled = true;
+                                    $.post("/admin/package/trial", {
+                                        packageId: row.package_id, enabled,
+                                        __RequestVerificationToken: $("#packageTrialToken input").val()
+                                    }).fail(() => {
+                                        this.checked = !enabled;
+                                        alert("Failed to save trial status.");
+                                    }).always(() => { this.disabled = false; });
+                                });
+                            $row.find(".trial-toggle").append($toggle);
+                            tbody.append($row);
                         });
 
                         totalPages = Math.ceil(res.recordsFiltered / pageSize);

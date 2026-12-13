@@ -1,0 +1,25 @@
+@model suara_belajar.Models.TrialEntry
+@{
+    ViewData["Title"] = "Trial Details";
+    Layout = "_LayoutAdmin";
+}
+<div class="p-6 max-w-lg mx-auto">
+<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 space-y-4 text-gray-800 dark:text-gray-100">
+    <h2 class="text-xl font-bold">Trial Details</h2>
+    @if (!string.IsNullOrWhiteSpace(Model.CoverImage))
+    {
+        <img src="/Audiobook/@Model.CoverImage" alt="" class="w-32 h-32 object-cover rounded-lg" />
+    }
+    <dl class="space-y-1">
+        <dt class="font-semibold">Audiobook ID</dt><dd>@Model.Id</dd>
+        <dt class="font-semibold">Title</dt><dd>@Model.Title</dd>
+        <dt class="font-semibold">Package</dt><dd>@(string.IsNullOrEmpty(Model.PackageId) ? "Unmapped" : Model.PackageName)</dd>
+        <dt class="font-semibold">Description</dt><dd class="whitespace-pre-wrap">@Model.Description</dd>
+        <dt class="font-semibold">Duration</dt><dd>@Model.Duration</dd>
+    </dl>
+    <div class="flex gap-3">
+        <a href="/admin/trial/index" class="w-full text-center py-2 rounded-lg bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-800 dark:text-white font-medium transition">Back</a>
+        <a href="/admin/trial/edit?id=@Uri.EscapeDataString(Model.Id)" class="w-full text-center py-2 rounded-lg bg-yellow-500 hover:bg-yellow-600 text-white font-medium transition">Edit</a>
+    </div>
+</div>
+</div>

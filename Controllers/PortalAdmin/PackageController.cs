@@ -107,6 +107,7 @@ namespace suara_belajar.Controllers.PortalAdmin
                 name,
                 logo_image,
                 is_series,
+                is_trial_enabled,
                 deleted_date,
                 created_date,
                 updated_date,
@@ -132,6 +133,7 @@ namespace suara_belajar.Controllers.PortalAdmin
                             name = reader["name"]?.ToString(),
                             logo_image = reader["logo_image"]?.ToString(),
                             is_series = reader["is_series"] != DBNull.Value && Convert.ToBoolean(reader["is_series"]),
+                            is_trial_enabled = (bool)reader["is_trial_enabled"],
                             deleted_date = reader["deleted_date"] == DBNull.Value ? null : (DateTime?)reader["deleted_date"],
                             created_date = reader["created_date"] == DBNull.Value ? null : (DateTime?)reader["created_date"],
                             updated_date = reader["updated_date"] == DBNull.Value ? null : (DateTime?)reader["updated_date"],
@@ -166,6 +168,20 @@ namespace suara_belajar.Controllers.PortalAdmin
                     error = ex.Message // Remove in production for security
                 });
             }
+        }
+
+        [HttpPost("admin/package/trial")]
+        [ValidateAntiForgeryToken]
+        public IActionResult SetTrial([FromForm] string packageId, [FromForm] bool enabled)
+        {
+            if (!ModelState.IsValid || string.IsNullOrWhiteSpace(packageId)) return BadRequest();
+            using var conn = new SqlConnection(_config.GetConnectionString("DefaultConnection"));
+            conn.Open();
+            using var cmd = new SqlCommand(@"UPDATE mst_package SET is_trial_enabled = @Enabled, updated_date = GETDATE()
+                WHERE package_id = @PackageId AND deleted_date IS NULL", conn);
+            cmd.Parameters.AddWithValue("@PackageId", packageId);
+            cmd.Parameters.AddWithValue("@Enabled", enabled);
+            return cmd.ExecuteNonQuery() == 0 ? NotFound() : NoContent();
         }
 
         // ===============================

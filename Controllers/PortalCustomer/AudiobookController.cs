@@ -3,6 +3,8 @@ using AudiobookSystem.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using suara_belajar.Filters;
+using suara_belajar.Models;
+using System.Data;
 using System.Data.SqlClient;
 using System.Linq;
 
@@ -19,10 +21,12 @@ namespace AudiobookSystem.Controllers.PortalCustomer
         private const string SERIES_V2 = "SERIES_V2";
 
         private readonly IConfiguration _config;
+        private readonly IWebHostEnvironment _env;
 
-        public AudiobookController(IConfiguration config)
+        public AudiobookController(IConfiguration config, IWebHostEnvironment env)
         {
             _config = config;
+            _env = env;
         }
 
         // ===============================
@@ -185,16 +189,18 @@ namespace AudiobookSystem.Controllers.PortalCustomer
         }
 
         [AllowAnonymous]
-        [Route("/trial")]
+        [HttpGet("/trial")]
         public IActionResult ExplorerTrial()
         {
             return View("/Views/PortalCustomer/Audiobook/Trial/Explorer.cshtml");
         }
 
         [AllowAnonymous]
-        [Route("/trial/player")]
-        public IActionResult TrialPlayer()
+        [HttpGet("/trial/player")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult TrialPlayer([FromQuery(Name = "audiobook_id")] string? id)
         {
+            if (FindPublicTrialId(id) == null) return NotFound();
             return View("/Views/PortalCustomer/Audiobook/Trial/Player.cshtml");
         }
 
@@ -995,41 +1001,51 @@ namespace AudiobookSystem.Controllers.PortalCustomer
         [AllowAnonymous]
         [HttpPost]
         [Route("/trial/explorer")]
-        public IActionResult ExplorerTrial([FromBody] RequestDto req)
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult ExplorerTrialLoad()
         {
             using var conn = new SqlConnection(
                 _config.GetConnectionString("DefaultConnection"));
             conn.Open();
 
-            int skip = req.Skip < 0 ? 0 : req.Skip;
-
-            int take = 8;
             var items = new List<object>();
+            var packages = new Dictionary<string, object>();
 
-            string sql = @"
-        SELECT audiobook_id, title, cover_image
-        FROM txn_audiobook_trial";
+            const string sql = @"
+        SELECT p.package_id, p.name AS package_name,
+               COALESCE(NULLIF(LTRIM(RTRIM(p.header_title)), ''),
+                   CASE WHEN MIN(NULLIF(LTRIM(RTRIM(t.header_title)), '')) OVER (PARTITION BY p.package_id)
+                           = MAX(NULLIF(LTRIM(RTRIM(t.header_title)), '')) OVER (PARTITION BY p.package_id)
+                        THEN MIN(NULLIF(LTRIM(RTRIM(t.header_title)), '')) OVER (PARTITION BY p.package_id) END,
+                   p.name) AS header_title,
+               t.audiobook_id, t.title, t.cover_image
+        FROM mst_package p
+        LEFT JOIN txn_audiobook_trial t ON t.package_id = p.package_id AND t.deleted_date IS NULL
+        WHERE p.deleted_date IS NULL AND p.is_trial_enabled = 1
+        ORDER BY p.name, p.package_id, t.title, t.audiobook_id";
 
             using var cmd = new SqlCommand(sql, conn);
-            cmd.Parameters.AddWithValue("@Skip", skip);
-            cmd.Parameters.AddWithValue("@Take", take);
 
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
+                var package_id = (string)reader["package_id"];
+                var package_name = (string)reader["package_name"];
+                var header_title = (string)reader["header_title"];
+                packages.TryAdd(package_id, new { package_id, package_name, header_title });
+                if (reader["audiobook_id"] == DBNull.Value) continue;
                 items.Add(new
                 {
                     audiobook_id = reader["audiobook_id"].ToString(),
                     title = reader["title"].ToString(),
-                    cover_image = reader["cover_image"].ToString()
+                    cover_image = reader["cover_image"].ToString(),
+                    package_id,
+                    package_name,
+                    header_title
                 });
             }
 
-            return Json(new ResponseDto
-            {
-                Code = 200,
-                Data = items
-            });
+            return Json(new { code = 200, data = items, packages = packages.Values });
         }
 
         // ===============================
@@ -1102,20 +1118,21 @@ namespace AudiobookSystem.Controllers.PortalCustomer
         [AllowAnonymous]
         [HttpPost]
         [Route("/trial/player")]
-        public IActionResult TrialPlayerLoad([FromBody] RequestDto req)
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult TrialPlayerLoad([FromBody] RequestDto? req)
         {
+            var id = req?.Data?.ToString();
+            if (!MediaUpload.IsSafeId(id))
+                return Json(new ResponseDto { Code = 404, Message = "Audiobook not found" });
+
             using var conn = new SqlConnection(
                 _config.GetConnectionString("DefaultConnection"));
             conn.Open();
 
-            string sql;
-
-            // default: trial
-            sql = @"
-        SELECT audiobook_id, title, description, cover_image, duration
-        FROM txn_audiobook_trial";
+            string sql = "SELECT t.audiobook_id, t.title, t.description, t.cover_image, t.duration " + PublicTrialById;
 
             using var cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.Add("@Id", SqlDbType.VarChar, 100).Value = id!;
 
             using var reader = cmd.ExecuteReader();
 
@@ -1209,24 +1226,40 @@ namespace AudiobookSystem.Controllers.PortalCustomer
         [AllowAnonymous]
         [HttpGet]
         [Route("/trial/playaudio/{id}")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public IActionResult TrialPlayAudio(string id)
         {
-            if (string.IsNullOrWhiteSpace(id) || id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            var trialId = FindPublicTrialId(id);
+            if (!MediaUpload.IsSafeId(trialId))
                 return NotFound();
 
-            var path = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Audiobook", "audio", "trial", $"{id}.mp3");
+            var path = Path.Combine(_env.WebRootPath, "Audiobook", "audio", "trial", $"{trialId}.mp3");
 
             if (!System.IO.File.Exists(path)) return NotFound();
 
-            var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
 
             // EnableRangeProcessing handles the 206 Partial Content status for iOS
             return new FileStreamResult(stream, "audio/mpeg")
             {
                 EnableRangeProcessing = true,
-                LastModified = System.IO.File.GetLastWriteTimeUtc(path),
-                EntityTag = new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{id}\"")
+                LastModified = System.IO.File.GetLastWriteTimeUtc(path)
             };
+        }
+
+        private const string PublicTrialById = @"FROM txn_audiobook_trial t
+            INNER JOIN mst_package p ON p.package_id = t.package_id
+            WHERE t.audiobook_id = @Id AND t.deleted_date IS NULL
+                AND p.deleted_date IS NULL AND p.is_trial_enabled = 1";
+
+        private string? FindPublicTrialId(string? id)
+        {
+            if (!MediaUpload.IsSafeId(id)) return null;
+            using var conn = new SqlConnection(_config.GetConnectionString("DefaultConnection"));
+            conn.Open();
+            using var cmd = new SqlCommand("SELECT t.audiobook_id " + PublicTrialById, conn);
+            cmd.Parameters.Add("@Id", SqlDbType.VarChar, 100).Value = id!;
+            return cmd.ExecuteScalar() as string;
         }
 
         [HttpGet("/customer/session-check")]

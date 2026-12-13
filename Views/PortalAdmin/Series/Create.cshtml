@@ -41,7 +41,7 @@
                        placeholder="e.g. Season 1" />
             </div>
 
-            <div class="mb-4">
+            <div id="coverField" class="mb-4" hidden>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Cover Image
                 </label>
@@ -49,6 +49,7 @@
                 <input type="file"
                        id="coverFile"
                        accept=".jpg,.jpeg,.png,.webp"
+                       disabled
                        class="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg
                   focus:outline-none focus:ring-2 focus:ring-blue-500
                   dark:bg-gray-700 dark:text-white" />
@@ -88,9 +89,8 @@
             success: function (res) {
                 if (res.code === 200 && Array.isArray(res.data)) {
                     res.data.forEach(pkg => {
-                        $("#packageId").append(
-                            `<option value="${pkg.package_id}">${pkg.name}</option>`
-                        );
+                        $("#packageId").append($("<option>").val(pkg.package_id).text(pkg.name)
+                            .data("isSeries", pkg.is_series));
                     });
                 }
             },
@@ -99,7 +99,14 @@
             }
         });
 
-            $("#seriesForm").on("submit", function (e) {
+        $("#packageId").on("change", function () {
+            const enabled = $(this).find(":selected").data("isSeries") === true;
+            $("#coverField").prop("hidden", !enabled);
+            $("#coverFile").prop("disabled", !enabled);
+            if (!enabled) $("#coverFile").val("");
+        });
+
+        $("#seriesForm").on("submit", function (e) {
             e.preventDefault();
 
             const seriesId = $("#seriesId").val().trim();
@@ -121,9 +128,9 @@
             formData.append("Name", name);
             formData.append("Sequence", sequence);
 
-            const coverFile = $("#coverFile")[0].files[0];
-            if (coverFile) {
-                formData.append("CoverFile", coverFile);
+            const coverInput = $("#coverFile")[0];
+            if (!coverInput.disabled && coverInput.files.length) {
+                formData.append("CoverFile", coverInput.files[0]);
             }
 
             $.ajax({

@@ -31,6 +31,23 @@ app.UseHttpsRedirection();
 var provider = new FileExtensionContentTypeProvider();
 provider.Mappings[".mp3"] = "audio/mpeg";
 
+// Trial MP3 files are served only by /trial/playaudio/{id}, which checks SQL visibility.
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value ?? "";
+    if (OperatingSystem.IsWindows()) path = path.Replace('\\', '/');
+    var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+    if (segments.Length >= 3 &&
+        segments[0].TrimEnd('.', ' ').Equals("Audiobook", StringComparison.OrdinalIgnoreCase) &&
+        segments[1].TrimEnd('.', ' ').Equals("audio", StringComparison.OrdinalIgnoreCase) &&
+        segments[2].TrimEnd('.', ' ').Equals("trial", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+    await next(context);
+});
+
 app.UseStaticFiles(new StaticFileOptions
 {
     ContentTypeProvider = provider,

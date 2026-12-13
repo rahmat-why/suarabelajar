@@ -249,9 +249,10 @@ namespace suara_belajar.Controllers.PortalAdmin
                 // VALIDATE PACKAGE
                 // ==========================================
                 string packageId;
+                bool isSeries;
 
                 using (var checkPkg = new SqlCommand(@"
-            SELECT package_id
+            SELECT package_id, is_series
             FROM mst_package
             WHERE package_id = @PackageId
               AND deleted_date IS NULL
@@ -259,9 +260,8 @@ namespace suara_belajar.Controllers.PortalAdmin
                 {
                     checkPkg.Parameters.AddWithValue("@PackageId", req.PackageId);
 
-                    var result = checkPkg.ExecuteScalar();
-
-                    if (result == null || result == DBNull.Value)
+                    using var reader = checkPkg.ExecuteReader();
+                    if (!reader.Read())
                     {
                         return Json(new ResponseDto
                         {
@@ -270,8 +270,12 @@ namespace suara_belajar.Controllers.PortalAdmin
                         });
                     }
 
-                    packageId = result.ToString();
+                    packageId = reader.GetString(0);
+                    isSeries = reader.GetBoolean(1);
                 }
+
+                if (!req.IsEdit && req.CoverFile != null && !isSeries)
+                    return Json(new ResponseDto { Code = 400, Message = "Only series packages accept a cover image." });
 
                 // ==========================================
                 // FOLDER IMAGE
@@ -674,7 +678,7 @@ namespace suara_belajar.Controllers.PortalAdmin
             conn.Open();
 
             using var cmd = new SqlCommand(@"
-        SELECT package_id, name
+         SELECT package_id, name, is_series
         FROM mst_package
         WHERE deleted_date IS NULL
         ORDER BY name", conn);
@@ -686,7 +690,8 @@ namespace suara_belajar.Controllers.PortalAdmin
                 list.Add(new
                 {
                     package_id = reader["package_id"].ToString(),
-                    name = reader["name"].ToString()
+                    name = reader["name"].ToString(),
+                    is_series = (bool)reader["is_series"]
                 });
             }
 
