@@ -198,7 +198,7 @@ namespace suara_belajar.Controllers.PortalAdmin
                 conn.Open();
 
                 using var cmd = new SqlCommand(@"
-                    SELECT audiobook_id, series_id, title, description, cover_image, duration
+                    SELECT audiobook_id, series_id, title, description, cover_image, duration, sequence
                     FROM txn_audiobook
                     WHERE audiobook_id = @AudiobookId", conn);
                 cmd.Parameters.AddWithValue("@AudiobookId", id);
@@ -213,7 +213,8 @@ namespace suara_belajar.Controllers.PortalAdmin
                         title = reader["title"]?.ToString(),
                         description = reader["description"]?.ToString(),
                         cover_image = reader["cover_image"]?.ToString(),
-                        duration = reader["duration"]?.ToString()
+                        duration = reader["duration"]?.ToString(),
+                        sequence = reader["sequence"]?.ToString()
                     };
 
                     return Json(new ResponseDto { Code = 200, Message = "Success", Data = data });
@@ -335,11 +336,12 @@ namespace suara_belajar.Controllers.PortalAdmin
                     string sql = coverFileName != null
                         ? @"UPDATE txn_audiobook
                             SET series_id = @SeriesId, title = @Title, description = @Description,
-                                duration = @Duration, cover_image = @CoverImage, updated_date = GETDATE()
+                                duration = @Duration, sequence = @Sequence, cover_image = @CoverImage,
+                                updated_date = GETDATE()
                             WHERE audiobook_id = @AudiobookId"
-                        : @"UPDATE txn_audiobook
+                                            : @"UPDATE txn_audiobook
                             SET series_id = @SeriesId, title = @Title, description = @Description,
-                                duration = @Duration, updated_date = GETDATE()
+                                duration = @Duration, sequence = @Sequence, updated_date = GETDATE()
                             WHERE audiobook_id = @AudiobookId";
 
                     using var cmd = new SqlCommand(sql, conn);
@@ -347,6 +349,7 @@ namespace suara_belajar.Controllers.PortalAdmin
                     cmd.Parameters.AddWithValue("@Title", req.Title);
                     cmd.Parameters.AddWithValue("@Description", (object)req.Description ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@Duration", (object)req.Duration ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@Sequence", (object)req.Sequence ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@AudiobookId", req.AudiobookId);
                     if (coverFileName != null)
                         cmd.Parameters.AddWithValue("@CoverImage", coverFileName);
@@ -436,9 +439,11 @@ namespace suara_belajar.Controllers.PortalAdmin
 
                     using var cmd = new SqlCommand(@"
                         INSERT INTO txn_audiobook
-                            (audiobook_id, series_id, title, description, cover_image, duration, deleted_date, created_date, updated_date)
+                            (audiobook_id, series_id, title, description, cover_image, duration, sequence,
+                             deleted_date, created_date, updated_date)
                         VALUES
-                            (@AudiobookId, @SeriesId, @Title, @Description, @CoverImage, @Duration, NULL, GETDATE(), NULL)", conn);
+                            (@AudiobookId, @SeriesId, @Title, @Description, @CoverImage, @Duration, @Sequence,
+                             NULL, GETDATE(), NULL)", conn);
 
                     cmd.Parameters.AddWithValue("@AudiobookId", req.AudiobookId);
                     cmd.Parameters.AddWithValue("@SeriesId", req.SeriesId);
@@ -446,6 +451,7 @@ namespace suara_belajar.Controllers.PortalAdmin
                     cmd.Parameters.AddWithValue("@Description", (object)req.Description ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@CoverImage", (object)coverFileName ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@Duration", (object)req.Duration ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@Sequence", (object)req.Sequence ?? DBNull.Value);
 
                     cmd.ExecuteNonQuery();
 

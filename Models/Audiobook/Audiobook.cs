@@ -42,5 +42,6 @@ namespace suara_belajar.Models
         public string Duration { get; set; }
         public IFormFile CoverFile { get; set; } // opsional
         public IFormFile AudioFile { get; set; } // opsional
+        public int? Sequence { get; set; }
     }
 }

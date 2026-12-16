@@ -52,6 +52,13 @@
             </div>
 
             <div class="mb-4">
+    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Sequence</label>
+    <input type="number" id="sequence" min="1"
+           class="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+           placeholder="e.g. 1" />
+</div>
+
+            <div class="mb-4">
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Cover Image</label>
                 <input type="file" id="coverFile" accept="image/*"
                        class="w-full text-sm text-gray-700 dark:text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white hover:file:bg-blue-700" />
@@ -120,6 +127,7 @@
                         $("#title").val(res.data.title);
                         $("#description").val(res.data.description);
                         $("#duration").val(res.data.duration);
+                        $("#sequence").val(res.data.sequence);
 
                         if (res.data.cover_image) {
                             $("#coverPreview").attr("src", "/Audiobook/image/" + res.data.cover_image).removeClass("hidden");
@@ -153,6 +161,7 @@
 
             const seriesId = $("#seriesId").val();
             const title = $("#title").val().trim();
+            const sequence = $("#sequence").val().trim();
 
             if (!seriesId || !title) {
                 alert("Series and Title are required.");
@@ -166,6 +175,7 @@
             formData.append("Title", title);
             formData.append("Description", $("#description").val().trim());
             formData.append("Duration", $("#duration").val().trim());
+            formData.append("Sequence", sequence);
 
             const coverInput = $("#coverFile")[0];
             if (coverInput.files.length > 0) {

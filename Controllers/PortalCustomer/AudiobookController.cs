@@ -551,7 +551,7 @@ namespace AudiobookSystem.Controllers.PortalCustomer
                 WHERE s.package_id = @PackageId
                   AND a.deleted_date IS NULL
                   AND s.deleted_date IS NULL
-                ORDER BY a.title ASC
+                ORDER BY a.sequence ASC, a.audiobook_id ASC
                 OFFSET @Skip ROWS
                 FETCH NEXT @Take ROWS ONLY
             ", conn);
@@ -639,15 +639,15 @@ namespace AudiobookSystem.Controllers.PortalCustomer
                 // GET AUDIOBOOKS
                 // =====================================================
                 using (var cmd = new SqlCommand(@"
-                SELECT
-                    audiobook_id,
-                    title,
-                    cover_image
-                FROM txn_audiobook
-                WHERE series_id = @SeriesId
-                  AND deleted_date IS NULL
-                ORDER BY created_date DESC
-            ", conn))
+                    SELECT
+                        audiobook_id,
+                        title,
+                        cover_image
+                    FROM txn_audiobook
+                    WHERE series_id = @SeriesId
+                      AND deleted_date IS NULL
+                    ORDER BY sequence ASC
+                ", conn))
                 {
                     cmd.Parameters.AddWithValue("@SeriesId", series.series_id);
 
@@ -787,7 +787,7 @@ namespace AudiobookSystem.Controllers.PortalCustomer
                     FROM txn_audiobook
                     WHERE series_id = @SeriesId
                       AND deleted_date IS NULL
-                    ORDER BY created_date DESC
+                    ORDER BY sequence ASC
                 ", conn))
                 {
                     cmd.Parameters.AddWithValue("@SeriesId", series.series_id);
